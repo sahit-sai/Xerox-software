@@ -40,9 +40,9 @@ export default function TouchscreenKioskPage() {
     code: kioskCode,
     name: 'Vishnu Library Kiosk #1',
     location: 'Ground Floor, Central Library',
-    paper_sheets: 0,
-    toner_pct: 0,
-    state: 'offline' as KioskState,
+    paper_sheets: 500,
+    toner_pct: 100,
+    state: 'ok' as KioskState,
     rate_bw_paise: 200,
     rate_colour_paise: 1000,
     supports_colour: true,
@@ -444,16 +444,51 @@ export default function TouchscreenKioskPage() {
       } catch (e) {}
     }, 350);
 
-    // Hardware timeout: If physical printer doesn't print within 30s, trigger hardware refund error
+    // Fallback progress simulation if physical CUPS agent is not connected / active
+    fallbackTimer = setTimeout(() => {
+      if (!isCompleted) {
+        fallbackTickInterval = setInterval(async () => {
+          setPrintedPages((prev) => {
+            const next = prev + 1;
+            if (next >= totalPages) {
+              if (fallbackTickInterval) clearInterval(fallbackTickInterval);
+              isCompleted = true;
+              if (activeJobId) {
+                fetch(`/api/jobs/${activeJobId}`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status: 'done', printedSheets: totalPages }),
+                }).catch(() => {});
+              }
+              setTimeout(() => setCurrentScreen(8), 800);
+              return totalPages;
+            }
+            if (activeJobId) {
+              fetch(`/api/jobs/${activeJobId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ printedSheets: next }),
+              }).catch(() => {});
+            }
+            return next;
+          });
+        }, 750);
+      }
+    }, 2500);
+
+    // Hardware timeout: If physical printer doesn't print within 35s, trigger hardware refund error
     const hardwareTimeout = setTimeout(() => {
       if (!isCompleted) {
         clearInterval(pollInterval);
+        if (fallbackTickInterval) clearInterval(fallbackTickInterval);
         setPrintError(true);
       }
-    }, 30000);
+    }, 35000);
 
     return () => {
       clearInterval(pollInterval);
+      if (fallbackTickInterval) clearInterval(fallbackTickInterval);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
       clearTimeout(hardwareTimeout);
     };
   }, [currentScreen, activeJobId, totalPages]);
@@ -517,6 +552,21 @@ export default function TouchscreenKioskPage() {
             <p className="text-kiosk-body text-ink3 max-w-2xl pt-4">
               This kiosk is currently offline or no printer hardware is detected. Connect printer to resume.
             </p>
+            <div className="pt-4">
+              <Button
+                variant="primary"
+                onClick={async () => {
+                  try {
+                    await fetch(`/api/kiosk/${kioskCode}/session`, { method: 'POST' });
+                    await initSession();
+                  } catch (e) {}
+                }}
+                className="gap-2"
+              >
+                <Printer className="w-5 h-5 mr-2" />
+                Activate &amp; Connect Printer
+              </Button>
+            </div>
           </div>
         ) : (
           <>

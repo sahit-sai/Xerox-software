@@ -30,7 +30,9 @@ export interface KioskSession {
 }
 
 // In-memory fallback map for environments without configured Supabase or local testing
-const memorySessions = new Map<string, KioskSession>();
+const globalForSessions = globalThis as unknown as { memorySessions?: Map<string, KioskSession> };
+const memorySessions = globalForSessions.memorySessions || new Map<string, KioskSession>();
+globalForSessions.memorySessions = memorySessions;
 
 const SESSION_SIGNING_SECRET = process.env.SESSION_SIGNING_SECRET || 'printq-production-secret-session-salt-2026';
 

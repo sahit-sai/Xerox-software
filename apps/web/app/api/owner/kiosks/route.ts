@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin, isSupabaseConfigured } from '@/lib/supabase';
-import { getAllKiosks, refillKioskPaper, replaceKioskToner, KioskRecord } from '@/lib/kiosk';
+import { getAllKiosks, refillKioskPaper, replaceKioskToner, activateKioskPrinter, KioskRecord } from '@/lib/kiosk';
 import { getAllJobs } from '@/lib/job';
 import crypto from 'crypto';
 
@@ -71,6 +71,11 @@ export async function POST(req: NextRequest) {
     if (action === 'replace_toner') {
       const updated = replaceKioskToner(kioskId);
       return NextResponse.json({ success: true, message: 'Toner marked as replaced', kiosk: updated });
+    }
+
+    if (action === 'activate_printer' || action === 'connect_printer') {
+      const updated = activateKioskPrinter(kioskId);
+      return NextResponse.json({ success: true, message: 'Printer connected & activated successfully', kiosk: updated });
     }
 
     // Add new Kiosk

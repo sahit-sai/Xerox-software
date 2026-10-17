@@ -55,3 +55,36 @@ export async function GET(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const jobId = params.id;
+    const body = await req.json().catch(() => ({}));
+    const { status, printedSheets } = body;
+    const { completeJob, updateJobProgress } = await import('@/lib/job');
+
+    if (printedSheets !== undefined) {
+      updateJobProgress(jobId, Number(printedSheets));
+    }
+
+    if (status === 'done') {
+      completeJob(jobId);
+    }
+
+    const { getJobById } = await import('@/lib/job');
+    const updated = getJobById(jobId);
+    return NextResponse.json({ success: true, job: updated });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  return POST(req, { params });
+}

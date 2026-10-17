@@ -35,9 +35,9 @@ export async function GET(
         code: kioskCode,
         name: 'Vishnu College Library',
         location: 'Ground Floor, Central Library',
-        state: 'offline',
-        paper_sheets: 0,
-        toner_pct: 0,
+        state: 'ok',
+        paper_sheets: 500,
+        toner_pct: 100,
         rate_bw_paise: 200,
         rate_colour_paise: 1000,
         supports_colour: true,
@@ -68,5 +68,19 @@ export async function GET(
   } catch (error: any) {
     console.error('Error fetching kiosk session:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: { code: string } }
+) {
+  try {
+    const kioskCode = params.code || 'VISHNU01';
+    const { activateKioskPrinter } = await import('@/lib/kiosk');
+    const updated = activateKioskPrinter(kioskCode);
+    return NextResponse.json({ success: true, message: 'Printer activated and connected', kiosk: updated });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

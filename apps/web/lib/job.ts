@@ -36,9 +36,20 @@ export interface StoredJob {
 }
 
 // In-memory store for local execution, dev, and offline resilience
-const memoryJobs = new Map<string, StoredJob>();
-const memoryJobFiles = new Map<string, Buffer>();
-const kioskTokenCounters = new Map<string, { date: string; counter: number }>();
+const globalForJobs = globalThis as unknown as {
+  memoryJobs?: Map<string, StoredJob>;
+  memoryJobFiles?: Map<string, Buffer>;
+  kioskTokenCounters?: Map<string, { date: string; counter: number }>;
+};
+
+const memoryJobs = globalForJobs.memoryJobs || new Map<string, StoredJob>();
+globalForJobs.memoryJobs = memoryJobs;
+
+const memoryJobFiles = globalForJobs.memoryJobFiles || new Map<string, Buffer>();
+globalForJobs.memoryJobFiles = memoryJobFiles;
+
+const kioskTokenCounters = globalForJobs.kioskTokenCounters || new Map<string, { date: string; counter: number }>();
+globalForJobs.kioskTokenCounters = kioskTokenCounters;
 
 function getNextTokenNumber(kioskId: string): number {
   const today = new Date().toISOString().split('T')[0];

@@ -128,6 +128,17 @@ export default function OwnerDashboardPage() {
     } catch (e) {}
   };
 
+  const handleActivatePrinter = async (kioskId: string) => {
+    try {
+      await fetch('/api/owner/kiosks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'activate_printer', kioskId }),
+      });
+      fetchData();
+    } catch (e) {}
+  };
+
   const handleRefund = async (jobId: string) => {
     if (!confirm('Refund this print job via Razorpay UPI?')) return;
     try {
@@ -232,9 +243,24 @@ export default function OwnerDashboardPage() {
             <section className="space-y-6">
               <div className="flex justify-between items-center">
                 <h2 className="text-dashboard-h2 font-bold text-ink">Fleet Kiosks</h2>
-                <Button variant="primary" size="sm" className="gap-2">
-                  <Plus className="w-4 h-4" /> Add Kiosk
-                </Button>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-2 border border-ink/10"
+                    onClick={async () => {
+                      for (const k of kiosks) {
+                        await handleActivatePrinter(k.id);
+                      }
+                    }}
+                  >
+                    <Printer className="w-4 h-4" />
+                    Connect All Printers
+                  </Button>
+                  <Button variant="primary" size="sm" className="gap-2">
+                    <Plus className="w-4 h-4" /> Add Kiosk
+                  </Button>
+                </div>
               </div>
 
               <div className="grid grid-cols-3 gap-6">
@@ -290,6 +316,26 @@ export default function OwnerDashboardPage() {
 
                       {/* Quick Actions (Ghost Buttons) */}
                       <div className="flex gap-2 pt-2">
+                        {kiosk.state !== 'ok' ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            className="flex-1 text-dashboard-small gap-1.5"
+                            onClick={() => handleActivatePrinter(kiosk.id)}
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            Connect
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="flex-1 text-dashboard-small"
+                            onClick={() => handleActivatePrinter(kiosk.id)}
+                          >
+                            Online ✓
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"
@@ -302,8 +348,9 @@ export default function OwnerDashboardPage() {
                           variant="ghost"
                           size="sm"
                           className="flex-1 text-dashboard-small"
+                          onClick={() => handleReplaceToner(kiosk.id)}
                         >
-                          Settings
+                          Toner
                         </Button>
                       </div>
                     </GlassPanel>

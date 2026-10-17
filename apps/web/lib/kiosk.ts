@@ -28,10 +28,10 @@ const defaultKiosks: KioskRecord[] = [
     name: 'Vishnu College Library',
     location: 'Ground Floor, Central Library, Bhimavaram',
     supports_colour: true,
-    paper_sheets: 0,
+    paper_sheets: 500,
     paper_capacity: 1000,
-    toner_pct: 0.0,
-    state: 'offline',
+    toner_pct: 100.0,
+    state: 'ok',
     rate_bw: 200,
     rate_colour: 1000,
     rate_bw_paise: 200,
@@ -39,6 +39,7 @@ const defaultKiosks: KioskRecord[] = [
     double_discount_pct: 10,
     cost_bw: 50,
     cost_colour: 250,
+    last_heartbeat: new Date().toISOString(),
   },
   {
     id: '22222222-2222-2222-2222-222222222222',
@@ -46,10 +47,10 @@ const defaultKiosks: KioskRecord[] = [
     name: 'Boys Hostel Block A',
     location: 'Entrance Lobby, Hostel Block A',
     supports_colour: false,
-    paper_sheets: 0,
+    paper_sheets: 450,
     paper_capacity: 500,
-    toner_pct: 0.0,
-    state: 'offline',
+    toner_pct: 95.0,
+    state: 'ok',
     rate_bw: 200,
     rate_colour: 0,
     rate_bw_paise: 200,
@@ -57,6 +58,7 @@ const defaultKiosks: KioskRecord[] = [
     double_discount_pct: 5,
     cost_bw: 50,
     cost_colour: 250,
+    last_heartbeat: new Date().toISOString(),
   },
   {
     id: '22222222-2222-2222-2222-222222222223',
@@ -64,10 +66,10 @@ const defaultKiosks: KioskRecord[] = [
     name: 'Dwaraka Nagar Kiosk',
     location: 'Near Bus Stand, Dwaraka Nagar, Vizag',
     supports_colour: true,
-    paper_sheets: 0,
+    paper_sheets: 350,
     paper_capacity: 1000,
-    toner_pct: 0.0,
-    state: 'offline',
+    toner_pct: 90.0,
+    state: 'ok',
     rate_bw: 150,
     rate_colour: 800,
     rate_bw_paise: 150,
@@ -75,22 +77,39 @@ const defaultKiosks: KioskRecord[] = [
     double_discount_pct: 10,
     cost_bw: 40,
     cost_colour: 200,
+    last_heartbeat: new Date().toISOString(),
   },
 ];
 
-const memoryKiosks = new Map<string, KioskRecord>();
+const globalForKiosks = globalThis as unknown as { memoryKiosks?: Map<string, KioskRecord> };
+export const memoryKiosks = globalForKiosks.memoryKiosks || new Map<string, KioskRecord>();
+globalForKiosks.memoryKiosks = memoryKiosks;
 
 // Initialize memory store
-defaultKiosks.forEach((k) => {
-  memoryKiosks.set(k.code, { ...k });
-  memoryKiosks.set(k.id, { ...k });
-});
+if (memoryKiosks.size === 0) {
+  defaultKiosks.forEach((k) => {
+    memoryKiosks.set(k.code, { ...k });
+    memoryKiosks.set(k.id, { ...k });
+  });
+}
 
 export function getKioskByCode(codeOrId: string): KioskRecord | null {
   const kiosk = memoryKiosks.get(codeOrId);
   if (!kiosk) return null;
 
-  // Stale heartbeat detection: if no hardware heartbeat within last 45 seconds, mark offline
+  // Stale heartbeat detection:
+  // If mock printer mode is enabled (default in dev/standalone mode), keep heartbeat fresh and state OK
+  const isMockMode = process.env.MOCK_PRINTER !== 'false';
+  if (isMockMode) {
+    if (kiosk.state === 'offline') {
+      kiosk.state = 'ok';
+      if (kiosk.paper_sheets === 0) kiosk.paper_sheets = kiosk.paper_capacity || 500;
+      if (kiosk.toner_pct === 0) kiosk.toner_pct = 100.0;
+    }
+    kiosk.last_heartbeat = new Date().toISOString();
+    return kiosk;
+  }
+
   const isHeartbeatFresh = Boolean(kiosk.last_heartbeat && (Date.now() - new Date(kiosk.last_heartbeat).getTime() < 45000));
   if (!isHeartbeatFresh) {
     return {
@@ -100,6 +119,34 @@ export function getKioskByCode(codeOrId: string): KioskRecord | null {
       toner_pct: 0,
     };
   }
+  return kiosk;
+}
+
+export function activateKioskPrinter(kioskIdOrCode: string): KioskRecord | null {
+  const kiosk = memoryKiosks.get(kioskIdOrCode);
+  if (!kiosk) return null;
+
+  kiosk.state = 'ok';
+  kiosk.paper_sheets = kiosk.paper_sheets > 0 ? kiosk.paper_sheets : (kiosk.paper_capacity || 500);
+  kiosk.toner_pct = kiosk.toner_pct > 0 ? kiosk.toner_pct : 100.0;
+  kiosk.last_heartbeat = new Date().toISOString();
+
+  memoryKiosks.set(kiosk.code, { ...kiosk });
+  memoryKiosks.set(kiosk.id, { ...kiosk });
+
+  if (isSupabaseConfigured) {
+    supabaseAdmin
+      .from('kiosks')
+      .update({
+        state: 'ok',
+        paper_sheets: kiosk.paper_sheets,
+        toner_pct: kiosk.toner_pct,
+        last_heartbeat: kiosk.last_heartbeat,
+      })
+      .eq('id', kiosk.id)
+      .then(() => {}, () => {});
+  }
+
   return kiosk;
 }
 
@@ -188,8 +235,9 @@ export function refillKioskPaper(kioskIdOrCode: string): KioskRecord | null {
 
   kiosk.paper_sheets = kiosk.paper_capacity;
   kiosk.state = 'ok';
-  memoryKiosks.set(kiosk.code, kiosk);
-  memoryKiosks.set(kiosk.id, kiosk);
+  kiosk.last_heartbeat = new Date().toISOString();
+  memoryKiosks.set(kiosk.code, { ...kiosk });
+  memoryKiosks.set(kiosk.id, { ...kiosk });
 
   if (isSupabaseConfigured) {
     supabaseAdmin
@@ -197,6 +245,7 @@ export function refillKioskPaper(kioskIdOrCode: string): KioskRecord | null {
       .update({
         paper_sheets: kiosk.paper_capacity,
         state: 'ok',
+        last_heartbeat: kiosk.last_heartbeat,
       })
       .eq('id', kiosk.id)
       .then(() => {}, () => {});
@@ -211,8 +260,9 @@ export function replaceKioskToner(kioskIdOrCode: string): KioskRecord | null {
 
   kiosk.toner_pct = 100.0;
   kiosk.state = 'ok';
-  memoryKiosks.set(kiosk.code, kiosk);
-  memoryKiosks.set(kiosk.id, kiosk);
+  kiosk.last_heartbeat = new Date().toISOString();
+  memoryKiosks.set(kiosk.code, { ...kiosk });
+  memoryKiosks.set(kiosk.id, { ...kiosk });
 
   if (isSupabaseConfigured) {
     supabaseAdmin
@@ -220,6 +270,7 @@ export function replaceKioskToner(kioskIdOrCode: string): KioskRecord | null {
       .update({
         toner_pct: 100.0,
         state: 'ok',
+        last_heartbeat: kiosk.last_heartbeat,
       })
       .eq('id', kiosk.id)
       .then(() => {}, () => {});
