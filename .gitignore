@@ -25,3 +25,8 @@ apps/kiosk-agent/.venv/
 *.pem
 .idea/
 .vscode/
+
+# Local file storage and Next build info
+apps/web/.data/
+apps/web/next-env.d.ts
+*.tsbuildinfo

@@ -1,248 +1,356 @@
-import hmac
-import hashlib
-import time
-import requests
+#!/usr/bin/env python3
+"""PrintQ kiosk agent.
+
+Runs on the Raspberry Pi next to the printer. It reports printer health to the
+PrintQ server, takes paid jobs one at a time in queue order, prints them through
+CUPS and reports the result. The server refunds anything that fails.
+
+Configuration comes from environment variables (see agent.env.example):
+
+  PRINTQ_URL            https://your-printq-site
+  PRINTQ_KIOSK_CODE     kiosk code from the owner dashboard
+  PRINTQ_DEVICE_KEY     device key shown once when the kiosk was created
+  PRINTQ_PRINTER        CUPS printer name (default: the CUPS default printer)
+  PRINTQ_MOCK_PRINTER   set to 1 to simulate a printer (development only)
+"""
+
+from __future__ import annotations
+
 import logging
 import os
+import signal
 import sys
-import json
-from config import (
-    BACKEND_URL, KIOSK_CODE, DEVICE_SECRET, PRINTER_NAME,
-    MOCK_PRINTER, HEARTBEAT_INTERVAL_SEC, POLL_INTERVAL_SEC
-)
-from mock_printer import MockPrinter
+import tempfile
+import threading
+import time
+from dataclasses import dataclass
+from typing import Optional
+from urllib.parse import urljoin
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger("KioskAgent")
+import requests
 
-def generate_hmac_signature(payload_bytes: bytes, secret: str) -> str:
-    return hmac.new(secret.encode('utf-8'), payload_bytes, hashlib.sha256).hexdigest()
+VERSION = "2.0.0"
+HEARTBEAT_SECONDS = 15
+IDLE_POLL_SECONDS = 2
+PROGRESS_SECONDS = 10
+PAPER_WAIT_SECONDS = 15 * 60  # how long a paused job may wait for a refill
 
-class KioskAgent:
+log = logging.getLogger("printq")
+
+
+# ---------------------------------------------------------------------------
+# Printers
+# ---------------------------------------------------------------------------
+
+@dataclass
+class PrinterStatus:
+    state: str  # ready | printing | paper_out | jam | offline | error
+    message: Optional[str] = None
+
+    @property
+    def usable(self) -> bool:
+        return self.state in ("ready", "printing")
+
+
+@dataclass
+class JobProgress:
+    done: bool
+    failed: bool
+    sheets_completed: int
+    message: Optional[str] = None
+
+
+class CupsPrinter:
+    """A real printer, through CUPS (pycups)."""
+
+    JOB_PENDING, JOB_HELD, JOB_PROCESSING, JOB_STOPPED, JOB_CANCELED, JOB_ABORTED, JOB_COMPLETED = 3, 4, 5, 6, 7, 8, 9
+
+    def __init__(self, name: Optional[str]):
+        import cups  # noqa: imported lazily so mock mode needs no CUPS
+
+        self.cups = cups
+        self.conn = cups.Connection()
+        self.name = name or self.conn.getDefault()
+        if not self.name:
+            printers = list(self.conn.getPrinters().keys())
+            self.name = printers[0] if printers else None
+        log.info("Using CUPS printer %r", self.name)
+
+    def status(self) -> PrinterStatus:
+        try:
+            if not self.name:
+                return PrinterStatus("offline", "No printer is set up in CUPS")
+            attrs = self.conn.getPrinterAttributes(self.name, requested_attributes=[
+                "printer-state", "printer-state-reasons", "printer-state-message", "printer-is-accepting-jobs"])
+        except Exception as e:  # CUPS down, printer removed
+            return PrinterStatus("offline", f"CUPS: {e}")
+        reasons = [r.split("-report")[0].split("-warning")[0].split("-error")[0] for r in attrs.get("printer-state-reasons", [])]
+        message = attrs.get("printer-state-message") or None
+        if any(r in ("media-empty", "media-needed") for r in reasons):
+            return PrinterStatus("paper_out", message or "Out of paper")
+        if any(r.startswith("media-jam") for r in reasons):
+            return PrinterStatus("jam", message or "Paper jam")
+        if any(r in ("offline", "connecting-to-device", "shutdown") for r in reasons):
+            return PrinterStatus("offline", message or "Printer is off or unplugged")
+        if any(r in ("toner-empty", "marker-supply-empty", "door-open", "cover-open") for r in reasons):
+            return PrinterStatus("error", message or ", ".join(reasons))
+        if attrs.get("printer-state") == 5 or not attrs.get("printer-is-accepting-jobs", True):
+            return PrinterStatus("error", message or "Printer is paused in CUPS")
+        if attrs.get("printer-state") == 4:
+            return PrinterStatus("printing", message)
+        return PrinterStatus("ready", None)
+
+    def submit(self, path: str, job: dict) -> int:
+        options = {
+            "copies": str(job["copies"]),
+            "sides": "two-sided-long-edge" if job["duplex"] else "one-sided",
+            "print-color-mode": "color" if job["colour"] else "monochrome",
+            "media": "A4",
+            "fit-to-page": "true",
+        }
+        if job.get("pageRange"):
+            options["page-ranges"] = job["pageRange"]
+        return self.conn.printFile(self.name, path, f"PrintQ #{job.get('token')}", options)
+
+    def progress(self, job_id: int) -> JobProgress:
+        a = self.conn.getJobAttributes(job_id, requested_attributes=[
+            "job-state", "job-media-sheets-completed", "job-state-message"])
+        state = a.get("job-state")
+        sheets = int(a.get("job-media-sheets-completed") or 0)
+        msg = a.get("job-state-message")
+        if state == self.JOB_COMPLETED:
+            return JobProgress(True, False, sheets, msg)
+        if state in (self.JOB_CANCELED, self.JOB_ABORTED):
+            return JobProgress(True, True, sheets, msg or "The printer cancelled the job")
+        return JobProgress(False, False, sheets, msg)
+
+    def cancel(self, job_id: int) -> None:
+        try:
+            self.conn.cancelJob(job_id, purge_job=False)
+        except Exception as e:
+            log.warning("Could not cancel CUPS job %s: %s", job_id, e)
+
+
+class MockPrinter:
+    """Pretends to print one sheet per second. PRINTQ_MOCK_FAIL_AT=n stops after n sheets."""
+
     def __init__(self):
-        self.backend_url = BACKEND_URL
-        self.kiosk_code = KIOSK_CODE
-        self.device_secret = DEVICE_SECRET
-        self.mock_mode = MOCK_PRINTER
-        self.printer_name = PRINTER_NAME
-        self.paper_sheets = 0
-        self.toner_pct = 0.0
-        self.state = "offline"
-        self.current_job_id = None
-        self.http = requests.Session() # Reuse socket & connection pool for high-speed polling
+        self.jobs: dict[int, dict] = {}
+        self.next_id = 1
+        self.fail_at = int(os.environ.get("PRINTQ_MOCK_FAIL_AT", "0") or 0)
+        self.speed = float(os.environ.get("PRINTQ_MOCK_SHEETS_PER_SECOND", "1"))
 
-        if self.mock_mode:
-            logger.info("[MODE] Initializing Agent in MOCK DEV MODE (Simulated Hardware)")
-            self.printer = MockPrinter(self.printer_name)
-            self.paper_sheets = 500
-            self.toner_pct = 95.0
-            self.state = "ok"
-        else:
-            logger.info(f"[MODE] Initializing REAL CUPS Hardware Detection for printer '{self.printer_name}'")
-            self.check_hardware()
+    def status(self) -> PrinterStatus:
+        busy = any(not j["done"] for j in self.jobs.values())
+        return PrinterStatus("printing" if busy else "ready")
 
-    def check_hardware(self) -> bool:
-        if self.mock_mode:
-            self.state = "ok"
-            return True
+    def submit(self, path: str, job: dict) -> int:
+        jid = self.next_id
+        self.next_id += 1
+        self.jobs[jid] = {"start": time.time(), "sheets": job["sheets"], "done": False}
+        log.info("[mock] printing %s (%s sheets)", os.path.basename(path), job["sheets"])
+        return jid
 
+    def progress(self, job_id: int) -> JobProgress:
+        j = self.jobs[job_id]
+        sheets = min(j["sheets"], int((time.time() - j["start"]) * self.speed))
+        if self.fail_at and sheets >= self.fail_at:
+            j["done"] = True
+            return JobProgress(True, True, self.fail_at, "Simulated paper jam")
+        if sheets >= j["sheets"]:
+            j["done"] = True
+            return JobProgress(True, False, sheets)
+        return JobProgress(False, False, sheets)
+
+    def cancel(self, job_id: int) -> None:
+        self.jobs[job_id]["done"] = True
+
+
+# ---------------------------------------------------------------------------
+# Server API
+# ---------------------------------------------------------------------------
+
+class Api:
+    def __init__(self, base: str, code: str, key: str):
+        self.base = base.rstrip("/") + "/"
+        self.http = requests.Session()
+        self.http.headers.update({
+            "Authorization": f"Bearer {key}",
+            "X-Kiosk-Code": code,
+            "User-Agent": f"printq-agent/{VERSION}",
+        })
+        self.lock = threading.Lock()  # requests.Session is not thread-safe
+
+    def post(self, path: str, body: Optional[dict] = None, timeout: float = 15) -> dict:
+        with self.lock:
+            r = self.http.post(urljoin(self.base, path.lstrip("/")), json=body or {}, timeout=timeout)
+        if r.status_code == 401:
+            raise PermissionError("The server rejected this kiosk's code or device key")
+        if r.status_code >= 400:
+            raise RuntimeError(f"{path}: HTTP {r.status_code} {r.text[:200]}")
+        return r.json()
+
+    def download(self, url: str, dest: str) -> None:
+        url = urljoin(self.base, url)
+        with requests.get(url, stream=True, timeout=60) as r:  # signed URL: no auth headers
+            r.raise_for_status()
+            with open(dest, "wb") as f:
+                for chunk in r.iter_content(1 << 16):
+                    f.write(chunk)
+
+
+# ---------------------------------------------------------------------------
+# Agent
+# ---------------------------------------------------------------------------
+
+class Agent:
+    def __init__(self, api: Api, printer):
+        self.api = api
+        self.printer = printer
+        self.stopping = threading.Event()
+        self.status = PrinterStatus("unknown")
+
+    def heartbeat_loop(self) -> None:
+        while not self.stopping.is_set():
+            self.heartbeat()
+            self.stopping.wait(HEARTBEAT_SECONDS)
+
+    def heartbeat(self) -> None:
+        self.status = self.printer.status()
         try:
-            import cups
-            if not hasattr(self, 'cups_conn'):
-                self.cups = cups
-                self.cups_conn = cups.Connection()
-            printers = self.cups_conn.getPrinters()
-            if not printers:
-                logger.warning("[HARDWARE STATUS] No physical printers detected in CUPS! Printer is OFFLINE.")
-                self.state = "offline"
-                self.paper_sheets = 0
-                self.toner_pct = 0.0
-                return False
-
-            if self.printer_name in printers:
-                p_info = printers[self.printer_name]
-                self.state = "ok"
-                if self.paper_sheets == 0:
-                    self.paper_sheets = 500
-                    self.toner_pct = 100.0
-                return True
-            else:
-                first_printer = list(printers.keys())[0]
-                logger.info(f"[HARDWARE DETECTED] Using available system printer: '{first_printer}'")
-                self.printer_name = first_printer
-                self.state = "ok"
-                if self.paper_sheets == 0:
-                    self.paper_sheets = 500
-                    self.toner_pct = 100.0
-                return True
+            self.api.post("/api/agent/heartbeat", {
+                "printerState": self.status.state, "message": self.status.message, "version": VERSION})
+        except PermissionError as e:
+            log.error("%s. Check /etc/printq/agent.env.", e)
         except Exception as e:
-            logger.error(f"[HARDWARE ERROR] Failed to query CUPS: {e}")
-            self.state = "offline"
-            self.paper_sheets = 0
-            self.toner_pct = 0.0
-            return False
+            log.warning("Heartbeat failed: %s", e)
 
-    def make_auth_headers(self, body_bytes: bytes = b"") -> dict:
-        sig = generate_hmac_signature(body_bytes, self.device_secret)
-        return {
-            "X-Kiosk-Code": self.kiosk_code,
-            "X-Signature": sig,
-            "Content-Type": "application/json"
-        }
-
-    def send_heartbeat(self):
-        self.check_hardware()
-        url = f"{self.backend_url}/api/agent/heartbeat"
-        payload = {
-            "paperSheets": self.paper_sheets,
-            "tonerPct": self.toner_pct,
-            "state": self.state
-        }
-        body_bytes = json.dumps(payload).encode('utf-8')
-        try:
-            r = self.http.post(url, data=body_bytes, headers=self.make_auth_headers(body_bytes), timeout=5)
-            if r.status_code == 200:
-                logger.debug(f"Heartbeat OK: {self.paper_sheets} sheets, {self.toner_pct}% toner")
-            else:
-                logger.warning(f"Heartbeat failed [{r.status_code}]: {r.text}")
-        except Exception as e:
-            logger.error(f"Heartbeat connection error: {e}")
-
-    def poll_next_job(self) -> dict:
-        if not self.check_hardware():
-            return None
-        url = f"{self.backend_url}/api/agent/next-job"
-        try:
-            r = self.http.get(url, headers=self.make_auth_headers(b""), timeout=10)
-            if r.status_code == 200:
-                data = r.json()
-                job = data.get("job")
+    def run(self) -> None:
+        threading.Thread(target=self.heartbeat_loop, daemon=True).start()
+        log.info("PrintQ agent %s started", VERSION)
+        while not self.stopping.is_set():
+            try:
+                if not self.printer.status().usable:
+                    self.stopping.wait(5)
+                    continue
+                job = self.api.post("/api/agent/claim").get("job")
                 if job:
-                    logger.info(f"[JOB ENQUEUED] Token #{job.get('token')} | Job ID: {job['id']} | File: {job.get('fileName')}")
-                    return job
-            return None
-        except Exception as e:
-            logger.error(f"[POLL NEXT JOB] Error: {e}")
-            return None
-
-    def process_job(self, job: dict):
-        self.current_job_id = job["id"]
-        job_id = job["id"]
-        sheets = job.get("sheets", 1)
-        tmp_file_path = f"/tmp/{job_id}_{job.get('fileName', 'print.pdf')}"
-
-        def progress_callback(printed_sheets: int):
-            prog_url = f"{self.backend_url}/api/agent/progress"
-            payload = {"jobId": job_id, "printedSheets": printed_sheets}
-            b = json.dumps(payload).encode('utf-8')
-            try:
-                self.http.post(prog_url, data=b, headers=self.make_auth_headers(b), timeout=10)
-            except Exception as ex:
-                logger.warning(f"Progress update error: {ex}")
-
-        if self.mock_mode:
-            options = {
-                "copies": job.get("copies", 1),
-                "pages": job.get("pages", 1),
-                "sheets": sheets
-            }
-            success = self.printer.print_file(job.get("fileName", "doc.pdf"), options, progress_callback)
-            if success:
-                self.paper_sheets = max(0, self.paper_sheets - sheets)
-                self.complete_job(job_id)
-            else:
-                self.fail_job(job_id, "Mock printer simulation error")
-        else:
-            # Download file & print via pycups
-            try:
-                download_url = job.get("downloadUrl")
-                if download_url:
-                    r = self.http.get(download_url, timeout=30)
-                    with open(tmp_file_path, 'wb') as f:
-                        f.write(r.content)
-
-                cups_options = {
-                    "copies": str(job.get("copies", 1)),
-                    "sides": "two-sided-long-edge" if job.get("doubleSided") else "one-sided",
-                    "ColorModel": "Color" if job.get("colour") else "Gray",
-                }
-
-                cups_job_id = self.cups_conn.printFile(self.printer_name, tmp_file_path, "PrintQ Job", cups_options)
-                logger.info(f"CUPS Job #{cups_job_id} submitted for printer {self.printer_name}")
-
-                # Monitor CUPS job completion
-                while True:
-                    time.sleep(1)
-                    jobs = self.cups_conn.getJobs()
-                    if cups_job_id not in jobs:
-                        break # Job completed
-                
-                self.paper_sheets = max(0, self.paper_sheets - sheets)
-                self.complete_job(job_id)
-
+                    self.process(job)
+                    continue
+            except PermissionError as e:
+                log.error("%s. Retrying in 60s.", e)
+                self.stopping.wait(60)
+                continue
             except Exception as e:
-                logger.error(f"CUPS print execution failed: {e}")
-                self.fail_job(job_id, f"Hardware CUPS print error: {e}")
-            finally:
-                if os.path.exists(tmp_file_path):
-                    try:
-                        os.remove(tmp_file_path)
-                    except Exception:
-                        pass
+                log.warning("Claim failed: %s", e)
+                self.stopping.wait(5)
+                continue
+            self.stopping.wait(IDLE_POLL_SECONDS)
 
-    def complete_job(self, job_id: str):
-        url = f"{self.backend_url}/api/agent/complete"
-        payload = {"jobId": job_id}
-        b = json.dumps(payload).encode('utf-8')
+    def process(self, job: dict) -> None:
+        jid = job["id"]
+        log.info("Job #%s: %s, %s sheets (attempt %s)", job.get("token"), job.get("fileName"), job.get("sheets"), job.get("attempt"))
+        fd, path = tempfile.mkstemp(prefix="printq-", suffix=".pdf")
+        os.close(fd)
         try:
-            r = self.http.post(url, data=b, headers=self.make_auth_headers(b), timeout=10)
-            if r.status_code == 200:
-                logger.info(f"[JOB COMPLETE] Job {job_id} successfully printed and marked done")
-            else:
-                logger.warning(f"Complete failed [{r.status_code}]: {r.text}")
-        except Exception as e:
-            logger.error(f"Complete call error: {e}")
-        finally:
-            self.current_job_id = None
+            # 1. Download, with retries for flaky networks.
+            for attempt in range(3):
+                try:
+                    self.api.download(job["downloadUrl"], path)
+                    break
+                except Exception as e:
+                    if attempt == 2:
+                        return self.fail(jid, f"Could not download the file: {e}", 0, None)
+                    time.sleep(2 * (attempt + 1))
 
-    def fail_job(self, job_id: str, reason: str):
-        url = f"{self.backend_url}/api/agent/fail"
-        payload = {"jobId": job_id, "failReason": reason}
-        b = json.dumps(payload).encode('utf-8')
-        try:
-            r = self.http.post(url, data=b, headers=self.make_auth_headers(b), timeout=10)
-            if r.status_code == 200:
-                logger.error(f"[JOB FAILED] Job {job_id} failed: {reason}")
-            else:
-                logger.warning(f"Fail report failed [{r.status_code}]: {r.text}")
-        except Exception as e:
-            logger.error(f"Fail report call error: {e}")
-        finally:
-            self.current_job_id = None
-
-    def run(self):
-        logger.info(f"PrintQ Kiosk Daemon started for Kiosk: {self.kiosk_code}")
-        last_heartbeat = 0
-
-        while True:
+            # 2. Hand it to the printer.
+            status = self.printer.status()
+            if not status.usable:
+                return self.fail(jid, status.message or status.state, 0, status.state)
             try:
-                now = time.time()
-                if now - last_heartbeat >= HEARTBEAT_INTERVAL_SEC:
-                    self.send_heartbeat()
-                    last_heartbeat = now
+                cups_id = self.printer.submit(path, job)
+            except Exception as e:
+                return self.fail(jid, f"The printer refused the job: {e}", 0, "error")
+            self.safe_post(f"/api/agent/jobs/{jid}/progress", {"submitted": True})
 
-                job = self.poll_next_job()
-                if job:
-                    self.process_job(job)
+            # 3. Follow it until it finishes.
+            sheets = int(job.get("sheets") or 1)
+            deadline = time.time() + 120 + sheets * 10
+            paused_since: Optional[float] = None
+            last_report = 0.0
+            last_sheets = 0
+            while True:
+                p = self.printer.progress(cups_id)
+                if p.done and not p.failed:
+                    self.safe_post(f"/api/agent/jobs/{jid}/complete")
+                    log.info("Job #%s printed", job.get("token"))
+                    return
+                if p.done and p.failed:
+                    return self.fail(jid, p.message or "Printer error", p.sheets_completed, self.printer.status().state)
+
+                status = self.printer.status()
+                if status.state in ("paper_out", "jam"):
+                    # CUPS pauses the job; give the owner time to fix it.
+                    paused_since = paused_since or time.time()
+                    deadline = max(deadline, time.time() + 60)
+                    if time.time() - paused_since > PAPER_WAIT_SECONDS:
+                        self.printer.cancel(cups_id)
+                        return self.fail(jid, status.message or status.state, p.sheets_completed, status.state)
                 else:
-                    time.sleep(POLL_INTERVAL_SEC)
-            except KeyboardInterrupt:
-                logger.info("Agent shutting down cleanly...")
-                break
+                    paused_since = None
+
+                if time.time() > deadline:
+                    self.printer.cancel(cups_id)
+                    return self.fail(jid, "The printer took too long", p.sheets_completed, status.state)
+
+                if time.time() - last_report >= PROGRESS_SECONDS or p.sheets_completed != last_sheets:
+                    if self.safe_post(f"/api/agent/jobs/{jid}/progress", {"printedSheets": p.sheets_completed}) is False:
+                        # The server no longer considers this job ours (owner cancelled it).
+                        self.printer.cancel(cups_id)
+                        return
+                    last_report = time.time()
+                    last_sheets = p.sheets_completed
+                time.sleep(1)
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+    def fail(self, jid: str, reason: str, printed: int, printer_state: Optional[str]) -> None:
+        log.warning("Job %s failed after %s sheets: %s", jid, printed, reason)
+        self.safe_post(f"/api/agent/jobs/{jid}/fail", {"reason": reason, "printedSheets": printed, "printerState": printer_state})
+
+    def safe_post(self, path: str, body: Optional[dict] = None):
+        """Post, retrying for up to a minute. Returns False if the server says the job is no longer printing."""
+        for attempt in range(6):
+            try:
+                return self.api.post(path, body)
+            except RuntimeError as e:
+                if "HTTP 409" in str(e):
+                    return False
+                log.warning("%s (retrying)", e)
             except Exception as e:
-                logger.error(f"Unexpected main loop error: {e}")
-                time.sleep(3)
+                log.warning("%s: %s (retrying)", path, e)
+            time.sleep(min(10, 2 ** attempt))
+        return None
+
+
+def main() -> int:
+    logging.basicConfig(level=os.environ.get("PRINTQ_LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
+    url, code, key = (os.environ.get(k, "").strip() for k in ("PRINTQ_URL", "PRINTQ_KIOSK_CODE", "PRINTQ_DEVICE_KEY"))
+    if not (url and code and key):
+        log.error("PRINTQ_URL, PRINTQ_KIOSK_CODE and PRINTQ_DEVICE_KEY must be set")
+        return 2
+    printer = MockPrinter() if os.environ.get("PRINTQ_MOCK_PRINTER") == "1" else CupsPrinter(os.environ.get("PRINTQ_PRINTER") or None)
+    agent = Agent(Api(url, code.upper(), key), printer)
+    signal.signal(signal.SIGTERM, lambda *_: agent.stopping.set())
+    try:
+        agent.run()
+    except KeyboardInterrupt:
+        agent.stopping.set()
+    return 0
+
 
 if __name__ == "__main__":
-    agent = KioskAgent()
-    agent.run()
+    sys.exit(main())
