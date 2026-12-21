@@ -249,8 +249,9 @@ export function OrderFlow({
             ) : null}
           </div>
           <p className="mt-4 px-1 text-sm leading-relaxed text-faint">
-            Your file is only used for this print and is deleted once it prints. If anything fails to print, you are
-            refunded automatically.
+            Your file is only used for this print and is deleted once it prints. Pages that fail to print are refunded
+            to your UPI account. See our <Link href="/terms" className="underline">terms</Link> and{' '}
+            <Link href="/privacy" className="underline">privacy policy</Link>.
           </p>
         </section>
       ) : null}
@@ -379,6 +380,9 @@ export function OrderFlow({
               {step === 'paying' ? 'Opening payment…' : paymentMode === 'test' ? 'Pay (test mode)' : 'Pay with UPI'}
             </button>
           </div>
+          <p className="mx-auto max-w-lg px-4 pb-3 text-xs text-faint">
+            By paying you agree to the <Link href="/terms" className="underline">terms</Link>.
+          </p>
         </div>
       ) : null}
     </div>
@@ -488,7 +492,7 @@ const SHORT_STATUS: Record<string, string> = {
 function RecentOrder({ order }: { order: PublicOrder & { _key: string } }) {
   return (
     <Link href={`/o/${order.id}#${order._key}`} className="card flex items-center gap-4 p-4 transition hover:border-ink">
-      <span className="font-display text-3xl font-bold tabular">{order.token ? `#${order.token}` : '—'}</span>
+      <span className="font-display text-3xl font-bold tabular">{order.token ? `#${order.token}` : 'Unpaid'}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{order.fileName}</span>
         <span className="text-sm text-muted">{SHORT_STATUS[order.status] ?? order.status}</span>

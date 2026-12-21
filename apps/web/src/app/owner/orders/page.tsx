@@ -77,7 +77,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 {orders.slice(0, PAGE).map((o) => (
                   <tr key={o.id} className="align-top">
                     <td className="px-5 py-3.5">
-                      <span className="font-display text-lg font-semibold tabular">{o.token_no ? `#${o.token_no}` : '—'}</span>
+                      <span className="font-display text-lg font-semibold tabular">{o.token_no ? `#${o.token_no}` : 'No token'}</span>
                       <span className="block text-xs text-faint">{o.kiosk_code}</span>
                     </td>
                     <td className="px-3 py-3.5">
@@ -89,12 +89,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       <span className="text-xs text-faint">{o.page_count ?? '?'} pages</span>
                     </td>
                     <td className="px-3 py-3.5 text-muted">
-                      {o.pages ?? '—'}p{o.copies > 1 ? ` × ${o.copies}` : ''} · {o.colour ? 'Colour' : 'B&W'}
+                      {o.pages ?? '?'}p{o.copies > 1 ? ` × ${o.copies}` : ''} · {o.colour ? 'Colour' : 'B&W'}
                       {o.duplex ? ' · 2-sided' : ''}
                       {o.sheets ? <span className="block text-xs text-faint">{o.printed_sheets}/{o.sheets} sheets</span> : null}
                     </td>
                     <td className="px-3 py-3.5 text-right tabular">
-                      {o.amount_paise != null ? rupees(o.amount_paise) : '—'}
+                      {o.amount_paise != null ? rupees(o.amount_paise) : 'Unpaid'}
                       {o.refund_paise > 0 ? (
                         <span className="block text-xs text-danger">
                           −{rupees(o.refund_paise)} {o.refund_status === 'failed' ? '(failed)' : o.refund_status === 'pending' ? '(pending)' : ''}

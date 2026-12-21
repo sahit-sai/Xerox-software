@@ -62,7 +62,7 @@ export function OrderStatusView({ id }: { id: string }) {
       <section className="card mt-3 px-6 pb-7 pt-6 text-center">
         <p className="label">{order.token ? 'Your token' : 'Order'}</p>
         <p className="font-display text-[112px] font-bold leading-none tracking-tight tabular" aria-live="polite">
-          {order.token ?? '—'}
+          {order.token ?? 'Pending'}
         </p>
         <p className={`mt-4 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-[15px] font-semibold ${TONE[view.tone]}`}>
           {view.live ? <span className="size-2 animate-pulse rounded-full bg-current" /> : null}
@@ -88,7 +88,7 @@ export function OrderStatusView({ id }: { id: string }) {
           v={`${order.pageRange ? `${order.pageRange} (${order.pages})` : order.pages ?? order.pageCount}${order.copies > 1 ? ` × ${order.copies} copies` : ''}`}
         />
         <Row k="Print" v={`${order.colour ? 'Colour' : 'Black and white'}, ${order.duplex ? 'both sides' : 'one side'}`} />
-        {order.amountPaise != null ? <Row k="Paid" v={order.paidAt ? rupees(order.amountPaise) : '—'} /> : null}
+        {order.amountPaise != null ? <Row k="Paid" v={order.paidAt ? rupees(order.amountPaise) : 'Not paid'} /> : null}
         {order.refundPaise > 0 ? (
           <Row
             k="Refund"

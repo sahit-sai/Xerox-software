@@ -30,7 +30,7 @@ export default function Home() {
           <div className="pb-16 lg:pb-24">
             <h1 className="text-[44px] font-bold leading-[1.02] sm:text-[60px]">
               Print from your phone.
-              <span className="block text-sky">Collect in a minute.</span>
+              <span className="block text-sky">Collect it at the kiosk.</span>
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/70">
               Scan the QR on any PrintQ kiosk, upload a PDF or photo and pay with UPI. Your token shows on the screen
@@ -49,14 +49,14 @@ export default function Home() {
       <section className="border-b border-line bg-white">
         <dl className="mx-auto grid max-w-6xl grid-cols-2 divide-line px-5 sm:px-8 md:grid-cols-4 md:divide-x">
           {[
-            ['₹2', 'per black and white page'],
-            ['0', 'apps to install'],
-            ['24 h', 'longest we keep your file'],
-            ['100%', 'refund for pages that fail'],
+            ['UPI', 'Paid before anything prints'],
+            ['No app', 'Works in your phone browser'],
+            ['Deleted', 'Your file, once it prints'],
+            ['Refunded', 'Pages that fail to print'],
           ].map(([v, k]) => (
             <div key={k} className="py-7 md:px-6 md:first:pl-0">
               <dt className="sr-only">{k}</dt>
-              <dd className="font-display text-3xl font-bold tracking-tight tabular">{v}</dd>
+              <dd className="font-display text-2xl font-bold tracking-tight">{v}</dd>
               <dd className="mt-1 text-sm text-muted">{k}</dd>
             </div>
           ))}
@@ -91,14 +91,14 @@ export default function Home() {
         <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[320px_1fr]">
           <div>
             <h2 className="text-3xl font-bold sm:text-4xl">Pricing</h2>
-            <p className="mt-3 text-muted">Shown before you pay. Each kiosk sets its own rates; these are typical.</p>
+            <p className="mt-3 text-muted">Each kiosk sets its own rates and shows them before you pay.</p>
           </div>
           <div className="grid gap-6 md:grid-cols-2">
             <dl className="card divide-y divide-line px-6">
               {[
-                ['Black and white', '₹2 / page'],
-                ['Colour', '₹10 / page'],
-                ['Both sides', 'up to 10% off'],
+                ['Black and white', 'Per page'],
+                ['Colour', 'Per page, where offered'],
+                ['Both sides', 'Discount set by the kiosk'],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-baseline justify-between py-5">
                   <dt>{k}</dt>
@@ -108,12 +108,12 @@ export default function Home() {
             </dl>
             <ul className="card space-y-5 p-6 text-[15px] text-muted">
               <li>
-                <strong className="block font-semibold text-ink">If it doesn’t print, you don’t pay</strong>
-                Pages that don’t come out are refunded to your UPI account automatically.
+                <strong className="block font-semibold text-ink">Pay only for what prints</strong>
+                If the printer stops partway, the pages that didn’t come out are refunded to your UPI account.
               </li>
               <li>
                 <strong className="block font-semibold text-ink">Private by default</strong>
-                Files are deleted after printing, and never kept longer than 24 hours.
+                Your file is deleted as soon as it prints. If it never prints, it is deleted within two days.
               </li>
               <li>
                 <strong className="block font-semibold text-ink">Payments by Razorpay</strong>
@@ -157,7 +157,11 @@ export default function Home() {
 
       <footer className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-5 py-10 text-sm text-faint sm:flex-row sm:items-center sm:px-8">
         <Logo size={22} />
-        <p>© {new Date().getFullYear()} PrintQ. Payments processed by Razorpay.</p>
+        <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/terms" className="hover:text-ink">Terms</Link>
+          <span>© {new Date().getFullYear()} PrintQ. Payments by Razorpay.</span>
+        </nav>
       </footer>
     </div>
   );

@@ -73,7 +73,7 @@ export function ago(d: Date | null): string {
 }
 
 export function istTime(d: Date | null): string {
-  if (!d) return '—';
+  if (!d) return 'Never';
   return new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 

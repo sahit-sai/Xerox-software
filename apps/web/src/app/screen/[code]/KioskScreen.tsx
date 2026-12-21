@@ -145,7 +145,7 @@ export function KioskScreen({ code }: { code: string }) {
 
         <div className="mt-[1.6em] grid flex-1 grid-cols-2 gap-[1.6em]">
           <TokenList title="Up next" tokens={data?.upNext ?? []} empty="Nobody waiting" />
-          <TokenList title="Ready to collect" tokens={data?.ready ?? []} empty="—" highlight />
+          <TokenList title="Ready to collect" tokens={data?.ready ?? []} empty="None yet" highlight />
         </div>
 
         <footer className="mt-[1.6em] flex items-center justify-between text-[1.05em] text-muted">
@@ -153,7 +153,7 @@ export function KioskScreen({ code }: { code: string }) {
             <span className={`size-[0.7em] rounded-full ${accepting ? 'bg-ok' : 'bg-warn'}`} />
             {lost ? 'Reconnecting…' : k?.statusText ?? 'Connecting…'}
           </span>
-          <span>Failed prints are refunded automatically</span>
+          <span>Pages that fail to print are refunded</span>
         </footer>
       </section>
     </main>
