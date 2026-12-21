@@ -1,15 +1,16 @@
 [Unit]
-Description=PrintQ Self-Service Kiosk Agent
-After=network.target cups.service
+Description=PrintQ kiosk agent
+After=network-online.target cups.service
+Wants=network-online.target
 
 [Service]
 Type=simple
-User=pi
-WorkingDirectory=/home/pi/printq/apps/kiosk-agent
-ExecStart=/home/pi/printq/apps/kiosk-agent/venv/bin/python agent.py
+User=printq
+EnvironmentFile=/etc/printq/agent.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/printq/venv/bin/python /opt/printq/agent.py
 Restart=always
 RestartSec=5
-Environment=PYTHONUNBUFFERED=1
 
 [Install]
 WantedBy=multi-user.target

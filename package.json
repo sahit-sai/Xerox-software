@@ -1,14 +1,13 @@
 {
-  "name": "printq-monorepo",
+  "name": "printq",
   "private": true,
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "dev:web": "pnpm --filter web dev",
-    "build:web": "pnpm --filter web build",
-    "build:shared": "pnpm --filter shared build",
-    "build": "pnpm build:shared && pnpm build:web",
-    "start": "pnpm --filter web start"
-  },
-  "devDependencies": {
-    "typescript": "^5.4.5"
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "start": "pnpm --filter web start",
+    "test": "pnpm --filter web test",
+    "db:migrate": "pnpm --filter web db:migrate",
+    "db:seed": "pnpm --filter web db:seed"
   }
 }

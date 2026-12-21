@@ -1,28 +1,25 @@
 #!/usr/bin/env bash
-# PrintQ Raspberry Pi Kiosk Installer
-set -e
+# Installs the PrintQ agent on Raspberry Pi OS. Run from this folder: sudo ./install.sh
+set -euo pipefail
+[ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
 
-echo "=== PrintQ Kiosk Agent & Screen Setup ==="
+apt-get update
+apt-get install -y python3-venv python3-dev libcups2-dev cups gcc
 
-# 1. System packages installation
-sudo apt-get update
-sudo apt-get install -y python3-pip python3-venv cups libcups2-dev chromium-browser x11-xserver-utils unclutter
+id printq >/dev/null 2>&1 || useradd --system --no-create-home --groups lpadmin printq
+install -d -m 755 /opt/printq
+install -m 644 agent.py /opt/printq/agent.py
+python3 -m venv /opt/printq/venv
+/opt/printq/venv/bin/pip install --quiet -r requirements.txt
 
-# 2. CUPS Printer Configuration (Enable PDF & Raw printers)
-sudo systemctl enable --now cups
-sudo usermod -a -G lpadmin $USER
+install -d -m 750 -o root -g printq /etc/printq
+if [ ! -f /etc/printq/agent.env ]; then
+  install -m 640 -o root -g printq agent.env.example /etc/printq/agent.env
+  echo "Edit /etc/printq/agent.env with your kiosk code and device key, then run:"
+  echo "  sudo systemctl restart printq-agent"
+fi
 
-# 3. Setup Python venv
-cd "$(dirname "$0")"
-python3 -m venv venv
-source venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
-
-# 4. Install Systemd Service
-sudo cp printq-agent.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable printq-agent.service
-
-echo "=== Installation Completed Successfully ==="
-echo "Run 'sudo systemctl start printq-agent' to start the kiosk service."
+install -m 644 printq-agent.service /etc/systemd/system/printq-agent.service
+systemctl daemon-reload
+systemctl enable --now printq-agent
+echo "Installed. Logs: journalctl -u printq-agent -f"
