@@ -30,7 +30,7 @@ const STATUS_STYLE: Record<OrderStatus, [string, string]> = {
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
   const [label, cls] = STATUS_STYLE[status];
-  return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${cls}`}>{label}</span>;
+  return <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${cls}`}>{label}</span>;
 }
 
 export function KioskHealth({ k }: { k: KioskRow }) {
@@ -57,7 +57,7 @@ export function PaperBar({ k }: { k: KioskRow }) {
         </span>
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
-        <div className={`h-full rounded-full ${pct < 15 ? 'bg-danger' : pct < 35 ? 'bg-warn' : 'bg-ink'}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-full ${pct < 15 ? 'bg-danger' : pct < 35 ? 'bg-warn' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

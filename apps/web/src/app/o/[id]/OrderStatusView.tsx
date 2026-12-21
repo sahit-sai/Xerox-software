@@ -64,7 +64,7 @@ export function OrderStatusView({ id }: { id: string }) {
         <p className="font-display text-[112px] font-bold leading-none tracking-tight tabular" aria-live="polite">
           {order.token ?? '—'}
         </p>
-        <p className={`mt-4 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[15px] font-semibold ${TONE[view.tone]}`}>
+        <p className={`mt-4 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-[15px] font-semibold ${TONE[view.tone]}`}>
           {view.live ? <span className="size-2 animate-pulse rounded-full bg-current" /> : null}
           {view.title}
         </p>
@@ -171,7 +171,7 @@ function Timeline({ order }: { order: PublicOrder }) {
         const bad = order.status === 'failed' && i === 3;
         return (
           <li key={s} className="text-center">
-            <div className={`h-1.5 rounded-full ${bad ? 'bg-danger' : done ? 'bg-ink' : 'bg-line'}`} />
+            <div className={`h-1.5 rounded-full ${bad ? 'bg-danger' : done ? 'bg-accent' : 'bg-line'}`} />
             <p className={`mt-2 text-xs font-medium ${done ? 'text-ink' : 'text-faint'}`}>{s}</p>
           </li>
         );

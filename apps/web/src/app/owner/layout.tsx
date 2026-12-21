@@ -22,7 +22,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
         <p className="mt-2 text-muted">Manage kiosks, prices, paper and refunds.</p>
         <div className="mt-8">
           {problems.some((p) => p.startsWith('OWNER_PASSWORD') || p.startsWith('APP_SECRET')) ? (
-            <div className="rounded-2xl bg-warn-soft p-4 text-sm text-warn">
+            <div className="rounded-[12px] bg-warn-soft p-4 text-sm text-warn">
               Sign in is not set up yet. Set <code>OWNER_PASSWORD</code> and <code>APP_SECRET</code> in the server’s
               environment variables, then redeploy.
             </div>
@@ -48,7 +48,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       </header>
       <main className="mx-auto max-w-6xl px-5 py-8">
         {problems.length ? (
-          <div className="mb-6 rounded-2xl border border-warn/30 bg-warn-soft p-5 text-sm text-warn">
+          <div className="mb-6 rounded-[12px] border border-warn/30 bg-warn-soft p-5 text-sm text-warn">
             <p className="font-semibold">Setup needed</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {problems.map((p) => (

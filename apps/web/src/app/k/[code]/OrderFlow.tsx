@@ -180,7 +180,7 @@ export function OrderFlow({
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <StatusChip ok={kiosk.accepting} text={kiosk.statusText} />
           {kiosk.accepting && kiosk.queueLength > 0 ? (
-            <span className="rounded-full bg-white px-3 py-1 text-muted ring-1 ring-line">
+            <span className="rounded-lg bg-white px-2.5 py-1 text-muted ring-1 ring-line">
               {kiosk.queueLength} in queue
             </span>
           ) : null}
@@ -197,7 +197,7 @@ export function OrderFlow({
       ) : null}
 
       {error ? (
-        <div role="alert" className="mt-6 rounded-2xl bg-danger-soft px-4 py-3 text-[15px] text-danger">
+        <div role="alert" className="mt-6 rounded-[12px] bg-danger-soft px-4 py-3 text-[15px] text-danger">
           {error}
         </div>
       ) : null}
@@ -230,7 +230,7 @@ export function OrderFlow({
               </>
             ) : (
               <>
-                <span className="grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
+                <span className="grid size-14 place-items-center rounded-[12px] bg-accent-soft text-accent">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
                   </svg>
@@ -399,7 +399,7 @@ function loadRazorpay(): Promise<void> {
 export function StatusChip({ ok, text }: { ok: boolean; text: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full px-3 py-1 font-medium ${
+      className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1 font-medium ${
         ok ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'
       }`}
     >
@@ -429,7 +429,7 @@ function Option({ label, children }: { label: string; children: React.ReactNode 
 
 function Segmented({ value, options, onChange }: { value: string; options: [string, string][]; onChange: (v: string) => void }) {
   return (
-    <div className="inline-flex rounded-full bg-paper p-1 ring-1 ring-line" role="radiogroup">
+    <div className="inline-flex rounded-[10px] bg-paper p-1 ring-1 ring-line" role="radiogroup">
       {options.map(([v, l]) => (
         <button
           key={v}
@@ -437,8 +437,8 @@ function Segmented({ value, options, onChange }: { value: string; options: [stri
           role="radio"
           aria-checked={value === v}
           onClick={() => onChange(v)}
-          className={`h-9 rounded-full px-3.5 text-sm font-semibold transition ${
-            value === v ? 'bg-ink text-white shadow-sm' : 'text-muted hover:text-ink'
+          className={`h-9 rounded-lg px-3.5 text-sm font-semibold transition ${
+            value === v ? 'bg-white text-ink shadow-[0_1px_2px_rgba(11,16,48,.12)] ring-1 ring-line' : 'text-muted hover:text-ink'
           }`}
         >
           {l}
@@ -450,10 +450,10 @@ function Segmented({ value, options, onChange }: { value: string; options: [stri
 
 function Stepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
-    <div className="inline-flex items-center rounded-full bg-paper p-1 ring-1 ring-line">
+    <div className="inline-flex items-center rounded-[10px] bg-paper p-1 ring-1 ring-line">
       <button
         type="button"
-        className="grid size-9 place-items-center rounded-full text-xl font-semibold hover:bg-white disabled:opacity-30"
+        className="grid size-9 place-items-center rounded-lg text-xl font-semibold hover:bg-white disabled:opacity-30"
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={value <= min}
         aria-label="Fewer copies"
@@ -465,7 +465,7 @@ function Stepper({ value, min, max, onChange }: { value: number; min: number; ma
       </span>
       <button
         type="button"
-        className="grid size-9 place-items-center rounded-full text-xl font-semibold hover:bg-white disabled:opacity-30"
+        className="grid size-9 place-items-center rounded-lg text-xl font-semibold hover:bg-white disabled:opacity-30"
         onClick={() => onChange(Math.min(max, value + 1))}
         disabled={value >= max}
         aria-label="More copies"

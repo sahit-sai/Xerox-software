@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Logo } from '@/components/Logo';
+import { Logo, LogoMark } from '@/components/Logo';
 import { KioskCodeForm } from '@/components/KioskCodeForm';
 
 const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
@@ -7,119 +7,148 @@ const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
 export default function Home() {
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/" aria-label="PrintQ home">
-          <Logo />
-        </Link>
-        <nav className="flex items-center gap-1 text-[15px] text-muted">
-          <a href="#how" className="hidden rounded-full px-3 py-2 hover:text-ink sm:block">How it works</a>
-          <a href="#pricing" className="hidden rounded-full px-3 py-2 hover:text-ink sm:block">Pricing</a>
-          <a href="#venues" className="hidden rounded-full px-3 py-2 hover:text-ink sm:block">For venues</a>
-          <Link href="/owner" className="btn-ghost btn-sm ml-2">Owner sign in</Link>
-        </nav>
-      </header>
+      {/* Hero, on midnight */}
+      <div className="bg-ink text-white">
+        <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+          <Link href="/" aria-label="PrintQ home">
+            <Logo invert />
+          </Link>
+          <nav className="flex items-center gap-1 text-[15px] text-white/65">
+            <a href="#how" className="hidden px-3 py-2 hover:text-white sm:block">How it works</a>
+            <a href="#pricing" className="hidden px-3 py-2 hover:text-white sm:block">Pricing</a>
+            <a href="#venues" className="hidden px-3 py-2 hover:text-white sm:block">For venues</a>
+            <Link
+              href="/owner"
+              className="btn btn-sm ml-2 border border-white/20 text-white hover:border-white/40 hover:bg-white/5"
+            >
+              Owner sign in
+            </Link>
+          </nav>
+        </header>
 
-      {/* Hero */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-10 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:pt-16">
-        <div>
-          <p className="label mb-5 text-accent-ink">Self-service print kiosks</p>
-          <h1 className="text-[44px] font-bold leading-[1.02] sm:text-[64px]">
-            Print from your phone.
-            <br />
-            <span className="text-muted">Collect it in a minute.</span>
-          </h1>
-          <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">
-            Scan the QR code on any PrintQ kiosk, upload a PDF or photo, and pay with UPI. Your pages come out of the tray
-            with your token number on the screen. No queue at the counter, no pen drives, no app to install.
-          </p>
-          <div className="mt-9 max-w-md">
-            <KioskCodeForm />
-            <p className="mt-3 text-sm text-faint">The code is printed under the QR on the kiosk screen.</p>
+        <section className="mx-auto grid max-w-6xl items-end gap-14 px-5 pb-0 pt-12 sm:px-8 lg:grid-cols-[1fr_420px] lg:pt-20">
+          <div className="pb-16 lg:pb-24">
+            <h1 className="text-[44px] font-bold leading-[1.02] sm:text-[60px]">
+              Print from your phone.
+              <span className="block text-sky">Collect in a minute.</span>
+            </h1>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/70">
+              Scan the QR on any PrintQ kiosk, upload a PDF or photo and pay with UPI. Your token shows on the screen
+              when the pages are in the tray.
+            </p>
+            <div className="mt-10 max-w-md rounded-[14px] bg-white p-2 text-ink">
+              <KioskCodeForm />
+            </div>
+            <p className="mt-3 text-sm text-white/50">The kiosk code is under the QR on the kiosk screen.</p>
           </div>
-        </div>
-        <PhonePreview />
+          <KioskPreview />
+        </section>
+      </div>
+
+      {/* Facts band */}
+      <section className="border-b border-line bg-white">
+        <dl className="mx-auto grid max-w-6xl grid-cols-2 divide-line px-5 sm:px-8 md:grid-cols-4 md:divide-x">
+          {[
+            ['₹2', 'per black and white page'],
+            ['0', 'apps to install'],
+            ['24 h', 'longest we keep your file'],
+            ['100%', 'refund for pages that fail'],
+          ].map(([v, k]) => (
+            <div key={k} className="py-7 md:px-6 md:first:pl-0">
+              <dt className="sr-only">{k}</dt>
+              <dd className="font-display text-3xl font-bold tracking-tight tabular">{v}</dd>
+              <dd className="mt-1 text-sm text-muted">{k}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       {/* How it works */}
-      <section id="how" className="border-y border-line bg-white">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
-          <h2 className="text-3xl font-bold sm:text-4xl">Three steps, under a minute</h2>
-          <div className="mt-12 grid gap-10 md:grid-cols-3">
-            {[
-              ['Scan', 'Point your phone camera at the QR on the kiosk screen. The order page opens in your browser.'],
-              ['Upload and pay', 'Pick a PDF, JPG or PNG. Choose copies, colour and sides, see the exact price, and pay with any UPI app.'],
-              ['Collect', 'You get a token number. When it shows under “Ready” on the screen, your pages are in the tray.'],
-            ].map(([t, d], i) => (
-              <div key={t}>
-                <div className="font-display text-5xl font-bold text-accent">{i + 1}</div>
-                <h3 className="mt-4 text-xl font-semibold">{t}</h3>
-                <p className="mt-2 leading-relaxed text-muted">{d}</p>
-              </div>
-            ))}
+      <section id="how" className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+        <div className="grid gap-12 lg:grid-cols-[320px_1fr]">
+          <div>
+            <h2 className="text-3xl font-bold sm:text-4xl">How it works</h2>
+            <p className="mt-3 text-muted">Three steps. No account, no pen drive, no counter.</p>
           </div>
+          <ol className="divide-y divide-line border-y border-line">
+            {[
+              ['Scan the kiosk QR', 'Your phone camera opens the order page in the browser.'],
+              ['Upload and pay', 'Pick a PDF, JPG or PNG, choose copies, colour and sides, see the exact price and pay by UPI.'],
+              ['Collect your pages', 'You get a token. When it shows under Ready on the screen, your pages are in the tray.'],
+            ].map(([t, d], i) => (
+              <li key={t} className="grid grid-cols-[48px_1fr] gap-4 py-7 sm:grid-cols-[64px_220px_1fr]">
+                <span className="font-display text-sm font-semibold text-accent tabular">0{i + 1}</span>
+                <h3 className="text-lg font-semibold">{t}</h3>
+                <p className="col-start-2 text-muted sm:col-start-3">{d}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      {/* Pricing + trust */}
-      <section id="pricing" className="mx-auto grid max-w-6xl gap-6 px-5 py-20 sm:px-8 md:grid-cols-2">
-        <div className="card p-8">
-          <h2 className="text-3xl font-bold">Simple pricing</h2>
-          <p className="mt-2 text-muted">Shown before you pay. Each kiosk sets its own rates; these are typical.</p>
-          <dl className="mt-8 divide-y divide-line">
-            {[
-              ['Black and white', '₹2 per page'],
-              ['Colour', '₹10 per page'],
-              ['Both sides', 'Up to 10% off'],
-            ].map(([k, v]) => (
-              <div key={k} className="flex items-baseline justify-between py-4">
-                <dt className="text-[17px]">{k}</dt>
-                <dd className="font-display text-xl font-semibold">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div className="card bg-ink p-8 text-white">
-          <h2 className="text-3xl font-bold">If it doesn’t print, you don’t pay</h2>
-          <ul className="mt-8 space-y-5 text-[17px] text-white/80">
-            <li>
-              <strong className="text-white">Automatic refunds.</strong> If the printer stops halfway, the pages that
-              didn’t come out are refunded to your UPI account without you asking.
-            </li>
-            <li>
-              <strong className="text-white">Private by default.</strong> Your file is deleted as soon as it prints, and
-              never later than 24 hours.
-            </li>
-            <li>
-              <strong className="text-white">Payments by Razorpay.</strong> We never see your UPI PIN or bank details.
-            </li>
-          </ul>
+      {/* Pricing + guarantees */}
+      <section id="pricing" className="border-t border-line bg-white">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[320px_1fr]">
+          <div>
+            <h2 className="text-3xl font-bold sm:text-4xl">Pricing</h2>
+            <p className="mt-3 text-muted">Shown before you pay. Each kiosk sets its own rates; these are typical.</p>
+          </div>
+          <div className="grid gap-6 md:grid-cols-2">
+            <dl className="card divide-y divide-line px-6">
+              {[
+                ['Black and white', '₹2 / page'],
+                ['Colour', '₹10 / page'],
+                ['Both sides', 'up to 10% off'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex items-baseline justify-between py-5">
+                  <dt>{k}</dt>
+                  <dd className="font-semibold tabular">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <ul className="card space-y-5 p-6 text-[15px] text-muted">
+              <li>
+                <strong className="block font-semibold text-ink">If it doesn’t print, you don’t pay</strong>
+                Pages that don’t come out are refunded to your UPI account automatically.
+              </li>
+              <li>
+                <strong className="block font-semibold text-ink">Private by default</strong>
+                Files are deleted after printing, and never kept longer than 24 hours.
+              </li>
+              <li>
+                <strong className="block font-semibold text-ink">Payments by Razorpay</strong>
+                We never see your UPI PIN or bank details.
+              </li>
+            </ul>
+          </div>
         </div>
       </section>
 
       {/* Venues */}
-      <section id="venues" className="border-t border-line bg-white">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-2">
+      <section id="venues" className="bg-ink text-white">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[320px_1fr]">
           <div>
-            <p className="label text-accent-ink">For colleges, hostels and offices</p>
-            <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Host a PrintQ kiosk</h2>
-            <p className="mt-4 max-w-lg text-lg leading-relaxed text-muted">
-              A kiosk is a printer, a small screen and a Raspberry Pi. It runs unattended: it takes payment, prints in
-              order, refunds failures and tells the owner when paper runs low.
-            </p>
+            <h2 className="text-3xl font-bold sm:text-4xl">Host a kiosk</h2>
+            <p className="mt-3 text-white/65">For colleges, hostels, libraries and offices.</p>
             {contact ? (
-              <a href={`mailto:${contact}?subject=Hosting a PrintQ kiosk`} className="btn-primary mt-8">Talk to us</a>
+              <a
+                href={`mailto:${contact}?subject=Hosting a PrintQ kiosk`}
+                className="btn mt-8 bg-accent text-white hover:bg-accent-ink"
+              >
+                Talk to us
+              </a>
             ) : null}
           </div>
-          <dl className="grid gap-4 sm:grid-cols-2">
+          <dl className="grid gap-px overflow-hidden rounded-[14px] bg-white/10 sm:grid-cols-2">
             {[
-              ['No staff needed', 'Customers serve themselves at any hour the venue is open.'],
+              ['Runs unattended', 'A printer, a small screen and a Raspberry Pi. No staff at the counter.'],
               ['Paid up front', 'Every job is paid by UPI before it prints. No cash, no credit.'],
-              ['Live dashboard', 'Revenue, profit per sheet, paper level and printer health for every kiosk.'],
               ['Fair queue', 'Jobs print one at a time in the order they were paid, with token numbers.'],
+              ['Live dashboard', 'Revenue, profit per sheet, paper level and printer health per kiosk.'],
             ].map(([t, d]) => (
-              <div key={t} className="rounded-2xl border border-line p-6">
+              <div key={t} className="bg-ink p-6">
                 <dt className="font-semibold">{t}</dt>
-                <dd className="mt-1.5 text-muted">{d}</dd>
+                <dd className="mt-1.5 text-[15px] text-white/60">{d}</dd>
               </div>
             ))}
           </dl>
@@ -134,38 +163,42 @@ export default function Home() {
   );
 }
 
-function PhonePreview() {
+/** A slice of the real kiosk screen, sitting on the bottom edge of the hero. */
+function KioskPreview() {
   return (
-    <div className="relative mx-auto w-full max-w-[340px]" aria-hidden="true">
-      <div className="absolute -inset-8 -z-10 rounded-[48px] bg-accent-soft" />
-      <div className="rounded-[40px] border-[10px] border-ink bg-paper p-4 shadow-2xl shadow-ink/20">
-        <div className="mx-auto mb-4 h-1.5 w-16 rounded-full bg-ink/15" />
-        <p className="text-center text-xs font-medium text-muted">Library, Ground floor</p>
-        <div className="card mt-3 p-5 text-center">
-          <p className="label">Your token</p>
-          <p className="font-display text-[88px] font-bold leading-none tabular">27</p>
-          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-ink">
-            <span className="size-2 animate-pulse rounded-full bg-accent" /> Printing 3 of 8 sheets
-          </p>
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-line">
-            <div className="h-full w-[38%] rounded-full bg-accent" />
+    <div className="relative mx-auto w-full max-w-[440px]" aria-hidden="true">
+      <div className="rounded-t-[18px] border border-b-0 border-white/15 bg-[#121a48] p-6">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-2 text-sm font-semibold">
+            <LogoMark size={20} color="#fff" cutout="#121a48" /> Library, Ground floor
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-xs text-white/60">
+            <span className="size-1.5 rounded-full bg-[#3ddc97]" /> Online
+          </span>
+        </div>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <div className="rounded-[12px] bg-accent p-5">
+            <p className="text-xs font-medium text-white/75">Now printing</p>
+            <p className="mt-1 font-display text-[64px] font-bold leading-none tracking-tight tabular">27</p>
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/25">
+              <div className="h-full w-[38%] rounded-full bg-white" />
+            </div>
+            <p className="mt-2 text-xs text-white/75 tabular">3 of 8 sheets</p>
+          </div>
+          <div className="rounded-[12px] bg-white/[0.06] p-5">
+            <p className="text-xs font-medium text-white/60">Ready to collect</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[24, 25, 26].map((n) => (
+                <span key={n} className="rounded-md bg-white/10 px-2.5 py-1 font-display text-xl font-bold tabular">
+                  {n}
+                </span>
+              ))}
+            </div>
+            <p className="mt-5 text-xs font-medium text-white/60">Up next</p>
+            <p className="mt-1 font-display text-lg font-semibold text-white/80 tabular">28 · 29</p>
           </div>
         </div>
-        <div className="card mt-3 divide-y divide-line text-sm">
-          <Row k="Assignment.pdf" v="8 pages" />
-          <Row k="Black and white, one side" v="1 copy" />
-          <Row k="Paid with UPI" v="₹16" />
-        </div>
       </div>
-    </div>
-  );
-}
-
-function Row({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="flex justify-between px-4 py-3">
-      <span className="text-muted">{k}</span>
-      <span className="font-medium">{v}</span>
     </div>
   );
 }

@@ -16,7 +16,7 @@ export function KioskCodeForm() {
       }}
     >
       <input
-        className="input h-12 flex-1 font-mono text-lg uppercase tracking-[0.2em] placeholder:tracking-normal placeholder:font-sans"
+        className="input h-12 flex-1 font-mono text-lg uppercase tracking-[0.2em] placeholder:tracking-normal placeholder:font-sans placeholder:normal-case"
         placeholder="Kiosk code"
         aria-label="Kiosk code"
         value={code}

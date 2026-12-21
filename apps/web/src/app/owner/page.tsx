@@ -46,7 +46,7 @@ export default async function OwnerOverview() {
             <div key={d.day} className="group flex flex-1 flex-col items-center gap-2">
               <span className="text-[11px] text-muted opacity-0 transition group-hover:opacity-100">{rupees(net(d))}</span>
               <div
-                className="w-full rounded-md bg-ink/85 transition group-hover:bg-accent"
+                className="w-full rounded-md bg-accent transition group-hover:bg-accent-ink"
                 style={{ height: `${Math.max(2, (net(d) / max) * 120)}px` }}
                 title={`${d.day}: ${rupees(net(d))}, ${d.orders} orders`}
               />

@@ -19,7 +19,7 @@ export function OwnerNav() {
           <Link
             key={href}
             href={href}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${active ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${active ? 'bg-accent-soft text-accent-ink' : 'text-muted hover:text-ink'}`}
           >
             {label}
           </Link>

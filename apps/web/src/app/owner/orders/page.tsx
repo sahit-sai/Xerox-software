@@ -43,14 +43,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map(([id, label]) => (
-          <Link key={id} href={href({ f: id })} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${id === f[0] ? 'bg-ink text-white' : 'bg-white text-muted ring-1 ring-line hover:text-ink'}`}>
+          <Link key={id} href={href({ f: id })} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${id === f[0] ? 'bg-accent-soft text-accent-ink' : 'bg-white text-muted ring-1 ring-line hover:text-ink'}`}>
             {label}
           </Link>
         ))}
         <span className="mx-2 h-5 w-px bg-line" />
-        <Link href={href({ k: '' })} className={`rounded-full px-3 py-1.5 text-sm ${!kiosk ? 'font-semibold text-ink' : 'text-muted'}`}>All kiosks</Link>
+        <Link href={href({ k: '' })} className={`rounded-lg px-3 py-1.5 text-sm ${!kiosk ? 'font-semibold text-ink' : 'text-muted'}`}>All kiosks</Link>
         {kiosks.map((k) => (
-          <Link key={k.id} href={href({ k: k.code })} className={`rounded-full px-3 py-1.5 text-sm ${kiosk?.id === k.id ? 'font-semibold text-ink' : 'text-muted'}`}>
+          <Link key={k.id} href={href({ k: k.code })} className={`rounded-lg px-3 py-1.5 text-sm ${kiosk?.id === k.id ? 'font-semibold text-ink' : 'text-muted'}`}>
             {k.code}
           </Link>
         ))}

@@ -38,7 +38,7 @@ function DeviceKey({ code, deviceKey, appUrl }: { code: string; deviceKey: strin
   const text = `PRINTQ_URL=${appUrl}\nPRINTQ_KIOSK_CODE=${code}\nPRINTQ_DEVICE_KEY=${deviceKey}`;
   const [copied, setCopied] = useState(false);
   return (
-    <div className="rounded-2xl bg-ink p-5 text-white">
+    <div className="rounded-[12px] bg-ink p-5 text-white">
       <p className="font-semibold">Copy this onto the kiosk’s Raspberry Pi now</p>
       <p className="mt-1 text-sm text-white/60">
         Put it in <code>/etc/printq/agent.env</code>. The device key is shown only once.

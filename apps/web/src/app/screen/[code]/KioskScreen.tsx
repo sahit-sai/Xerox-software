@@ -54,7 +54,7 @@ export function KioskScreen({ code }: { code: string }) {
 
   useEffect(() => {
     if (!data?.orderUrl) return;
-    QRCode.toString(data.orderUrl, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#15171C', light: '#FFFFFF' } }).then(setQr);
+    QRCode.toString(data.orderUrl, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0B1030', light: '#FFFFFF' } }).then(setQr);
   }, [data?.orderUrl]);
 
   const k = data?.kiosk;
@@ -70,7 +70,7 @@ export function KioskScreen({ code }: { code: string }) {
             <>
               <h1 className="text-[3.6em] font-bold leading-[1.02]">Scan to print</h1>
               <p className="mt-[0.6em] text-[1.35em] text-white/65">Upload from your phone and pay with UPI.</p>
-              <div className="mt-[1.8em] inline-block rounded-[1.6em] bg-white p-[1.3em]">
+              <div className="mt-[1.8em] inline-block rounded-[1em] bg-white p-[1.3em]">
                 <div className="size-[17em] [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: qr }} />
               </div>
               <p className="mt-[1.2em] text-[1.15em] text-white/60">
@@ -121,25 +121,25 @@ export function KioskScreen({ code }: { code: string }) {
           </p>
         </header>
 
-        <div className="mt-[2.5em] rounded-[1.6em] bg-white p-[2.2em] ring-1 ring-line">
-          <p className="label text-[0.95em]!">Now printing</p>
+        <div className="mt-[2.5em] rounded-[1em] bg-accent p-[2.2em] text-white">
+          <p className="text-[1.05em] font-medium text-white/75">Now printing</p>
           {data?.nowPrinting ? (
             <div className="mt-[0.6em] flex items-end gap-[1em]">
               <span className="font-display text-[9em] font-bold leading-[0.85] tabular">{data.nowPrinting.token}</span>
               <div className="mb-[0.8em] flex-1">
-                <p className="text-[1.3em] text-muted">
+                <p className="text-[1.3em] text-white/80 tabular">
                   Sheet {Math.min(data.nowPrinting.printed + 1, data.nowPrinting.sheets)} of {data.nowPrinting.sheets}
                 </p>
-                <div className="mt-[0.5em] h-[0.6em] overflow-hidden rounded-full bg-line">
+                <div className="mt-[0.5em] h-[0.6em] overflow-hidden rounded-full bg-white/25">
                   <div
-                    className="h-full rounded-full bg-accent transition-[width] duration-700"
+                    className="h-full rounded-full bg-white transition-[width] duration-700"
                     style={{ width: `${Math.max(5, (data.nowPrinting.printed / data.nowPrinting.sheets) * 100)}%` }}
                   />
                 </div>
               </div>
             </div>
           ) : (
-            <p className="mt-[0.6em] font-display text-[3em] font-semibold text-faint">Printer is free</p>
+            <p className="mt-[0.6em] font-display text-[3em] font-semibold text-white/60">Printer is free</p>
           )}
         </div>
 
@@ -162,8 +162,8 @@ export function KioskScreen({ code }: { code: string }) {
 
 function TokenList({ title, tokens, empty, highlight }: { title: string; tokens: number[]; empty: string; highlight?: boolean }) {
   return (
-    <div className={`rounded-[1.6em] p-[2em] ${highlight ? 'bg-ok-soft' : 'bg-white ring-1 ring-line'}`}>
-      <p className={`label text-[0.95em]! ${highlight ? 'text-ok!' : ''}`}>{title}</p>
+    <div className={`rounded-[1em] p-[2em] ${highlight ? 'bg-ok-soft ring-1 ring-ok/20' : 'bg-white ring-1 ring-line'}`}>
+      <p className={`text-[1.05em] font-medium ${highlight ? 'text-ok' : 'text-muted'}`}>{title}</p>
       {tokens.length ? (
         <ul className="mt-[0.8em] flex flex-wrap gap-x-[0.9em] gap-y-[0.3em]">
           {tokens.map((t) => (
